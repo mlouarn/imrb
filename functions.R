@@ -401,3 +401,28 @@ prep_DEG = function(DEG){
   logFC = sort(logFC, decreasing = T)
   return(logFC)
 }
+
+#'choose a prefix such as "data/94_patient_695-7001N5_" for 
+#'"data/94_patient_695-7001N5_matrix.mtx" "94_patient_695-7001N5_features.tsv" "94_patient_695-7001N5_barcodes.tsv"
+#'it will find the three files from the prefix and return a seurat object
+#'
+#'matrix_filepath = list.files("data", pattern = "matrix.mtx", full.names = T)
+#'prefixes = str_extract(matrix_filepath, ".*(?=matrix.mtx)")
+#'sample_ids = paste0("patient_", str_extract(prefixes, "[0-9]+(?=_patient)"))
+#'list_seu = mapply(import10X, prefix = prefixes, project_id = sample_ids)
+import10X = function(prefix, project_id="SeuratProject"){
+  file_tolook = list.files(dirname(prefix), pattern = basename(prefix), full.names = T)
+  mtx_file = str_subset(file_tolook, "matrix")
+  barcode_file = str_subset(file_tolook, "barcodes|cellids")
+  feature_file = str_subset(file_tolook, "features|genes")
+  message(paste("importing", feature_file, barcode_file, mtx_file)) # to stderror
+  seurat_obj = Seurat::ReadMtx(mtx = mtx_file, cells = barcode_file, features = feature_file)|>
+    CreateSeuratObject(project = project_id)
+  return(seurat_obj)
+}
+
+seurat_filter = function(seu){
+  seu[["percent.mt"]] <- PercentageFeatureSet(seu, pattern = "^mt-")
+  seu <- subset(seu, subset = nFeature_RNA > 200 & percent.mt <= 20)
+  return(seu)
+}
