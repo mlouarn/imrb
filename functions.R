@@ -411,13 +411,20 @@ prep_DEG = function(DEG){
 #'sample_ids = paste0("patient_", str_extract(prefixes, "[0-9]+(?=_patient)"))
 #'list_seu = mapply(import10X, prefix = prefixes, project_id = sample_ids)
 import10X = function(prefix, project_id="SeuratProject"){
-  file_tolook = list.files(dirname(prefix), pattern = basename(prefix), full.names = T)
-  mtx_file = str_subset(file_tolook, "matrix")
-  barcode_file = str_subset(file_tolook, "barcodes|cellids")
-  feature_file = str_subset(file_tolook, "features|genes")
+  possible_files = list.files(dirname(prefix), pattern = basename(prefix), full.names = T)
+  mtx_file = str_subset(possible_files, "matrix")
+  barcode_file = str_subset(possible_files, "barcodes|cellids")
+  feature_file = str_subset(possible_files, "features|genes")
+  feature_types = read.table(feature_file, sep = "\t")$V3
+  
   message(paste("importing", feature_file, barcode_file, mtx_file)) # to stderror
-  seurat_obj = Seurat::ReadMtx(mtx = mtx_file, cells = barcode_file, features = feature_file)|>
-    CreateSeuratObject(project = project_id)
+  mtx = ReadMtx(mtx = mtx_file, cells = barcode_file, features = feature_file, unique.features = F) # not unique, so we can remove the prot names (which might have the same gene name)
+  counts = mtx[which(feature_types=="Gene Expression"),]
+  adt = mtx[which(feature_types!="Gene Expression"),] # could be "Antibody Capture" or "Custom" 
+  seurat_obj = CreateSeuratObject(counts = counts, project = project_id, assay = "RNA")
+  if (nrow(adt)!=0){
+    seurat_obj[["ADT"]] = CreateAssay5Object(adt)
+  }
   return(seurat_obj)
 }
 
